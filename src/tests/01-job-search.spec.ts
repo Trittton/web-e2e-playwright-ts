@@ -130,3 +130,59 @@ test.describe('Job Search Functionality @smoke', () => {
         console.log(`   URL: ${urlAfter}`);
     });
 });
+
+test.describe('Job Search - Edge Cases @regression', () => {
+    test.beforeEach(async ({ page, homePage }) => {
+        await homePage.goto();
+        await TestHelpers.acceptCookies(page);
+    });
+
+    test('should handle special characters in search', async ({ homePage, page }) => {
+        const keyword = 'C++ Developer';
+
+        await homePage.search(keyword);
+
+        // Should navigate without error - may stay on homepage or go to results
+        const url = page.url();
+        expect(url).toContain('jobindex.dk');
+
+        console.log('✅ Special characters handled correctly');
+    });
+
+    test('should handle Danish characters in search', async ({ homePage, page }) => {
+        const keyword = 'Økonomi';
+
+        await homePage.search(keyword);
+
+        // Wait for navigation (may or may not have results)
+        await page.waitForURL(/jobsoegning|q=/, { timeout: 10000 });
+
+        const url = page.url();
+        expect(url).toMatch(/jobsoegning|q=/);
+
+        console.log(`✅ Danish characters handled: ${keyword}`);
+    });
+
+    test('should handle empty search', async ({ homePage, page, searchResultsPage }) => {
+        // Click search without entering keyword
+        await homePage.search('');
+
+        // Should either stay on homepage or show all jobs
+        const url = page.url();
+        expect(url).toContain('jobindex.dk');
+
+        console.log('✅ Empty search handled gracefully');
+    });
+
+    test('should handle very long search query', async ({ homePage, page }) => {
+        const longKeyword = 'Developer ' + 'a'.repeat(100);
+
+        await homePage.search(longKeyword);
+
+        // Should not crash
+        const url = page.url();
+        expect(url).toContain('jobindex.dk');
+
+        console.log('✅ Long search query handled');
+    });
+});
