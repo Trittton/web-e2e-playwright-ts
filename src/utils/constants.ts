@@ -9,11 +9,11 @@ export const SELECTORS = {
     COOKIE_ACCEPT: 'button:has-text("Accepter alle")',
 
     // Homepage - Modern Search (default) and Traditional Search fallbacks
-    SEARCH_INPUT: 'input[name="q"]',
-    LOCATION_INPUT: 'input[name="l"]',
-    SEARCH_BUTTON: 'button[type="submit"]',
-    AUTOCOMPLETE_DROPDOWN: '.autocomplete-suggestions',
-    AUTOCOMPLETE_ITEM: '.autocomplete-suggestion',
+    SEARCH_INPUT: 'input[placeholder*="Hvilket job leder du efter"], input[aria-label*="Hvilket job leder du efter"], input.jobsearch-frontpage__input--general, input[name="qs"]',
+    LOCATION_INPUT: 'input[placeholder*="Hvor vil du arbejde"], input[aria-label*="Hvor vil du arbejde"], input.jobsearch-frontpage__input--geo, input[name="l"]',
+    SEARCH_BUTTON: 'button[type="submit"]:has-text("Søg"), button.btn-primary:has-text("Søg"), form button[type="submit"]',
+    AUTOCOMPLETE_DROPDOWN: '.autocomplete-suggestions, [role="listbox"], .ui-autocomplete',
+    AUTOCOMPLETE_ITEM: '.autocomplete-suggestion, [role="option"], .ui-menu-item',
 
     // Search Results
     JOB_LISTING: '.jix_robotjob, .PaidJob',
