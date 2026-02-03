@@ -31,4 +31,3 @@ coverage/
 # Package manager
 .npm
 .pnpm-store/
-package-lock.json
