@@ -531,6 +531,8 @@ function main() {
 
     const rawData = fs.readFileSync(RESULTS_FILE, 'utf8');
     const data = JSON.parse(rawData);
+    console.log('DEBUG: data keys:', Object.keys(data));
+    console.log('DEBUG: suites found:', (data.suites || []).length);
     const results = parseResults(data);
     console.log('Parsed results - passed:', results.passed, 'failed:', results.failed, 'skipped:', results.skipped);
 
