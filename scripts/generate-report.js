@@ -11,27 +11,49 @@ function parseResults(data) {
     let passed = 0;
     let failed = 0;
     let skipped = 0;
+    const seenTests = new Set(); // Track unique tests to avoid duplicates from retries
 
     function processSpec(spec, suitePath = []) {
         const specTitle = [...suitePath, spec.title].join(' > ');
 
-        for (const result of spec.results || []) {
-            const status = result.status;
-            const duration = (result.duration || 0) / 1000;
+        // Playwright JSON format: spec.tests[] contains test runs per project
+        for (const test of spec.tests || []) {
+            const projectName = test.projectName || '';
+            const fullTitle = projectName ? `[${projectName}] ${specTitle}` : specTitle;
+
+            // Get the last result (final status after retries)
+            const results = test.results || [];
+            if (results.length === 0) continue;
+
+            const lastResult = results[results.length - 1];
+            const status = lastResult.status;
+            const duration = (lastResult.duration || 0) / 1000;
             let error = '';
+
+            // Create unique key to avoid counting retries as separate tests
+            const testKey = `${fullTitle}-${test.projectId}`;
+            if (seenTests.has(testKey)) continue;
+            seenTests.add(testKey);
 
             if (status === 'passed') passed++;
             else if (status === 'failed' || status === 'timedOut') failed++;
             else if (status === 'skipped') skipped++;
 
-            if (result.errors && result.errors.length > 0) {
-                error = result.errors[0].message || '';
-            } else if (result.error) {
-                error = result.error.message || '';
+            // Extract error message
+            if (lastResult.errors && lastResult.errors.length > 0) {
+                error = lastResult.errors[0].message || '';
+                if (lastResult.errors[0].snippet) {
+                    error += '\n' + lastResult.errors[0].snippet;
+                }
+            } else if (lastResult.error) {
+                error = lastResult.error.message || '';
+                if (lastResult.error.snippet) {
+                    error += '\n' + lastResult.error.snippet;
+                }
             }
 
             tests.push({
-                name: specTitle,
+                name: fullTitle,
                 status: status === 'timedOut' ? 'failed' : status,
                 duration: duration.toFixed(2),
                 error: error.substring(0, 500)
@@ -531,8 +553,6 @@ function main() {
 
     const rawData = fs.readFileSync(RESULTS_FILE, 'utf8');
     const data = JSON.parse(rawData);
-    console.log('DEBUG: data keys:', Object.keys(data));
-    console.log('DEBUG: suites found:', (data.suites || []).length);
     const results = parseResults(data);
     console.log('Parsed results - passed:', results.passed, 'failed:', results.failed, 'skipped:', results.skipped);
 
