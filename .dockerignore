@@ -1,0 +1,14 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+playwright/.cache/
+.git/
+.gitignore
+*.log
+.DS_Store
+screenshots/
+videos/
+.env
+*.md
+!README.md
