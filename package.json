@@ -7,13 +7,38 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
+    "test:chromium": "playwright test --project=chromium",
+    "test:firefox": "playwright test --project=firefox",
+    "test:webkit": "playwright test --project=webkit",
+    "test:mobile": "playwright test --project=mobile",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:regression": "playwright test --grep @regression",
+    "test:e2e": "playwright test --grep @e2e",
+    "test:debug": "playwright test --debug",
     "report": "playwright show-report",
+    "codegen": "playwright codegen https://www.jobindex.dk",
     "lint": "eslint src/**/*.ts",
     "format": "prettier --write src/**/*.ts"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Trittton/web-e2e-playwright-ts.git"
+  },
+  "keywords": [
+    "playwright",
+    "typescript",
+    "e2e",
+    "testing",
+    "automation",
+    "jobindex"
+  ],
   "author": "QA Automation Engineer",
   "license": "MIT",
   "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Trittton/web-e2e-playwright-ts/issues"
+  },
+  "homepage": "https://github.com/Trittton/web-e2e-playwright-ts#readme",
   "devDependencies": {
     "@playwright/test": "^1.57.0",
     "@types/node": "^25.0.8",
