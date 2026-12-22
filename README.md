@@ -21,7 +21,7 @@ View the latest automated test results: [**Live Dashboard**](https://trittton.gi
 ### Why This Framework?
 
 Automated E2E testing ensures critical user journeys work correctly across browsers:
-- **Regression Prevention**: Catch breaking changes before prodution
+- **Regression Prevention**: Catch breaking changes before production
 - **Cross-Browser Validation**: Verify functionality across Chrome, Firefox, Safari, and mobile
 - **Documentation**: Tests serve as living documentation of expected behavior
 
