@@ -12,7 +12,9 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    outputs:
+      report: ${{ steps.report.outputs.artifact-id }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       shop:
@@ -28,7 +30,8 @@ jobs:
       - run: npm run lint
       - run: npx playwright install --with-deps
       - run: npm test
-      - uses: actions/upload-artifact@v7
+      - id: report
+        uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
@@ -36,7 +39,7 @@ jobs:
 
   faults:
     name: Suite notices injected faults
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       shop:
@@ -56,8 +59,8 @@ jobs:
     name: Publish the report
     needs: test
     # Runs after a failed test job too: the public report shows the latest run, not the latest success.
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.test.outputs.report != '' }}
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
