@@ -1,68 +1,35 @@
 import { defineConfig, devices } from '@playwright/test';
-import * as dotenv from 'dotenv';
 
-dotenv.config();
-
-// In CI, only run chromium for faster execution
 const isCI = !!process.env.CI;
 
 export default defineConfig({
-    testDir: './src/tests',
-    testMatch: /.*\.spec\.ts$/,
+  testDir: './src/tests',
+  globalSetup: './src/global-setup.ts',
 
-    timeout: 30 * 1000,
-    expect: {
-        timeout: 10 * 1000,
-    },
+  timeout: 30_000,
+  expect: { timeout: 7_000 },
 
-    fullyParallel: true,
-    forbidOnly: isCI,
-    retries: isCI ? 1 : 0,
-    workers: isCI ? 2 : 4,
+  fullyParallel: true,
+  forbidOnly: isCI,
 
-    reporter: [
-        ['html', { outputFolder: 'playwright-report', open: 'never' }],
-        ['list'],
-        ['json', { outputFile: 'test-results/results.json' }],
-    ],
+  // A retry in CI is there to record a trace, not to turn the run green:
+  // a test that passes only on the second attempt still fails the build.
+  retries: isCI ? 1 : 0,
+  failOnFlakyTests: isCI,
+  workers: isCI ? 2 : 4,
 
-    use: {
-        baseURL: 'https://www.jobindex.dk',
-        trace: 'retain-on-failure',
-        screenshot: 'only-on-failure',
-        video: isCI ? 'off' : 'retain-on-failure',
+  reporter: [['list'], ['html', { open: 'never' }]],
 
-        locale: 'da-DK',
-        timezoneId: 'Europe/Copenhagen',
+  use: {
+    baseURL: process.env.BASE_URL ?? 'http://localhost:3000',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
 
-        actionTimeout: 15 * 1000,
-        navigationTimeout: 30 * 1000,
-    },
-
-    // In CI, only run chromium for faster execution (~3-5 min instead of ~20 min)
-    projects: isCI
-        ? [
-            {
-                name: 'chromium',
-                use: { ...devices['Desktop Chrome'] },
-            },
-        ]
-        : [
-            {
-                name: 'chromium',
-                use: { ...devices['Desktop Chrome'] },
-            },
-            {
-                name: 'firefox',
-                use: { ...devices['Desktop Firefox'] },
-            },
-            {
-                name: 'webkit',
-                use: { ...devices['Desktop Safari'] },
-            },
-            {
-                name: 'mobile',
-                use: { ...devices['iPhone 13'] },
-            },
-        ],
+  projects: [
+    { name: 'api', testMatch: /.*\.api\.spec\.ts/ },
+    { name: 'chromium', testIgnore: /.*\.api\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', testIgnore: /.*\.api\.spec\.ts/, use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', testIgnore: /.*\.api\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
+  ],
 });

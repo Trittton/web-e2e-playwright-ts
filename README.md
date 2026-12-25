@@ -1,407 +1,82 @@
-# Jobindex.dk E2E Test Automation Framework
+# End-to-end tests for a web shop
 
-[![Playwright Tests](https://github.com/Trittton/web-e2e-playwright-ts/actions/workflows/playwright.yml/badge.svg)](https://github.com/Trittton/web-e2e-playwright-ts/actions)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)](https://www.typescriptlang.org/)
-[![Playwright](https://img.shields.io/badge/Playwright-1.57-green)](https://playwright.dev/)
-[![Live Report](https://img.shields.io/badge/Report-Live-brightgreen)](https://trittton.github.io/web-e2e-playwright-ts/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Playwright Tests](https://github.com/Trittton/web-e2e-playwright-ts/actions/workflows/playwright.yml/badge.svg)](https://github.com/Trittton/web-e2e-playwright-ts/actions/workflows/playwright.yml)
 
-End-to-end test automation framework for [Jobindex.dk](https://www.jobindex.dk) - Denmark's leading job search platform - using **Playwright** and **TypeScript**.
+Playwright and TypeScript tests for the parts of a shop that cost money when they break: signing in, finding a product, the basket, and paying the right total. They run in Chromium, Firefox and WebKit against [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/) 20.5.0, started fresh for every CI run.
 
-## Live Test Report
+**[Latest report](https://trittton.github.io/web-e2e-playwright-ts/)** (published after every run on `main`, including failed ones)
 
-View the latest automated test results: [**Live Dashboard**](https://trittton.github.io/web-e2e-playwright-ts/)
+[Earlier Jobindex.dk suite](https://github.com/Trittton/web-e2e-playwright-ts/tree/28a63d447f1847e9ab4a6f763083148e87df1513) · Search, filters and pagination
 
-*Reports auto-update on every push to main*
+## What is covered
 
----
+| Area     | Checks                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account  | Registration and first login, a wrong password, logging out                                                                                             |
+| Search   | The exact set of matching products and their prices, and a search without a match                                                                       |
+| Basket   | Adding from the catalogue, changing a quantity, removing the last product                                                                               |
+| Checkout | The total for each delivery option, plus a paid order that is stored with the right total, appears in the history and leaves the basket empty           |
+| Access   | A basket needs a signed-in reader. Two known defects are kept as expected failures: reading another shopper's basket, and accepting a negative quantity |
 
-## Overview
+A full run produces 39 results. Each of the 12 browser tests runs in three engines, and the 3 API tests run once. Two API tests document known failures.
 
-### Why This Framework?
+## Do the tests notice a broken shop?
 
-Automated E2E testing ensures critical user journeys work correctly across browsers:
-- **Regression Prevention**: Catch breaking changes before production
-- **Cross-Browser Validation**: Verify functionality across Chrome, Firefox, Safari, and mobile
-- **Documentation**: Tests serve as living documentation of expected behavior
+A green suite proves little if it would also be green on a broken application. `npm run test:faults` puts a fault between the browser and the server, runs the suite, and compares the tests that failed with the tests that should have failed:
 
-### Target Application
+```text
+caught  catalogue shows a wrong price
+          failed: search shows exactly the matching products with their prices
+caught  rejected login shows no reason
+          failed: a wrong password is rejected with a reason
+caught  quantity change is not saved
+          failed: changing the quantity updates the total and is saved
+caught  delivery is not added to the total
+          failed: the review adds One Day Delivery to the total
+          failed: the review adds Fast Delivery to the total
+caught  order is missing from the history
+          failed: a paid order is stored, shown in the history and leaves the basket empty
 
-**Jobindex.dk** - Denmark's largest job portal with millions of job listings.
-- **URL**: https://www.jobindex.dk
-- **Type**: Server-rendered pages with dynamic elements
-- **Features Tested**: Search, filters, job details, navigation, pagination
-
----
-
-## Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Test Layer                                │
-│  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐             │
-│  │ Job Search   │ │   Filters    │ │  Navigation  │  ...        │
-│  │   Tests      │ │    Tests     │ │    Tests     │             │
-│  └──────────────┘ └──────────────┘ └──────────────┘             │
-├─────────────────────────────────────────────────────────────────┤
-│                      Page Object Layer                           │
-│  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐             │
-│  │  HomePage    │ │SearchResults │ │ JobDetails   │             │
-│  │              │ │    Page      │ │    Page      │             │
-│  └──────────────┘ └──────────────┘ └──────────────┘             │
-│                         ▲                                        │
-│                    ┌────┴────┐                                   │
-│                    │BasePage │                                   │
-│                    └─────────┘                                   │
-├─────────────────────────────────────────────────────────────────┤
-│                      Utilities Layer                             │
-│  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐             │
-│  │  Constants   │ │   Helpers    │ │   Fixtures   │             │
-│  │  (Selectors) │ │  (Utilities) │ │   (Setup)    │             │
-│  └──────────────┘ └──────────────┘ └──────────────┘             │
-└─────────────────────────────────────────────────────────────────┘
+5 of 5 faults caught by the right tests
 ```
 
----
+A fault that nobody notices fails the check, and so does a test that fails for an unrelated reason. CI runs this next to the normal suite.
 
-## Test Metrics
+## Run it
 
-| Metric | Value |
-|--------|-------|
-| **Total Tests** | 31 unique scenarios |
-| **Browser Coverage** | 4 (Chromium, Firefox, WebKit, Mobile) |
-| **Total Executions** | 124 (31 × 4 browsers) |
-| **Test Tags** | `@smoke`, `@regression`, `@e2e` |
-| **CI Execution** | On every push/PR |
-
----
-
-## Technology Stack
-
-| Component | Technology |
-|-----------|------------|
-| **Test Framework** | Playwright 1.57 |
-| **Language** | TypeScript 5.9 (strict mode) |
-| **Pattern** | Page Object Model |
-| **CI/CD** | GitHub Actions |
-| **Reporting** | HTML Dashboard + Chart.js |
-| **Containerization** | Docker + Docker Compose |
-| **Code Quality** | ESLint + Prettier |
-
----
-
-## Quick Start
-
-### Prerequisites
-
-- **Node.js** 18+ (20 LTS recommended)
-- **npm** 9+
-
-### Installation
+You need Node 20 or newer and Docker.
 
 ```bash
-# Clone repository
-git clone https://github.com/Trittton/web-e2e-playwright-ts.git
-cd web-e2e-playwright-ts
-
-# Install dependencies
-npm install
-
-# Install Playwright browsers
+npm ci
 npx playwright install
-
-# Verify installation
-npm test
+npm run shop            # Juice Shop on http://localhost:3000
+npm test                # all browsers
+npm run test:chromium   # one browser, faster
+npm run test:faults
+npm run report          # open the last HTML report
+npm run shop:stop
 ```
 
----
+Set `BASE_URL` to use a shop on another address. Point it only at an instance you run yourself.
 
-## Usage
+## Design decisions
 
-### Run All Tests
+**State comes from the API, behaviour is tested in the browser.** Each test registers its own shopper over HTTP and starts with a known basket. Only the login tests use the login form. Tests share no accounts, so they can run in parallel.
 
-```bash
-npm test
-```
+**Expected prices are written in the test data.** If a test read them from the API, a wrong price would agree with itself. After payment the test also reads the order back from the server, because the screen can be right while the stored order is wrong.
 
-### Run by Browser
+**The environment is checked first.** The setup step waits for the shop, compares its version, and checks the stock. Juice Shop starts with a random 30 to 99 pieces per product and never restocks, so a shop left running for a long time would otherwise fail in the basket tests for no visible reason.
 
-```bash
-npm run test:chromium
-npm run test:firefox
-npm run test:webkit
-npm run test:mobile
-```
+**A flaky test fails the build.** CI retries once to record a trace, but a test that passes only on the second attempt still counts as a failure. There are no fixed waits.
 
-### Run by Tag
+## Why the target changed
 
-```bash
-npm run test:smoke       # Core functionality
-npm run test:regression  # Extended coverage
-npm run test:e2e         # Full user journeys
-```
+The earlier Jobindex.dk suite relied on changing job listings and a public site. An outage could break every test. The old workflow also let the build pass when the test step failed.
 
-### Interactive Mode
+Running a fixed version locally lets me assert exact prices, control the initial state and inject faults. CI now preserves the report when a test fails and propagates the failure to the build.
 
-```bash
-npm run test:ui      # Playwright UI mode
-npm run test:headed  # Visible browser
-npm run test:debug   # Step-by-step debugging
-```
+## Limits
 
-### View Reports
-
-```bash
-npm run report
-```
-
----
-
-## Repository Structure
-
-```
-/
-├── .github/workflows/
-│   └── playwright.yml         # CI/CD pipeline
-├── src/
-│   ├── tests/                 # Test specifications
-│   │   ├── 01-job-search.spec.ts
-│   │   ├── 02-filters.spec.ts
-│   │   ├── 03-navigation.spec.ts
-│   │   ├── 04-pagination.spec.ts
-│   │   └── 05-e2e-journey.spec.ts
-│   ├── pages/                 # Page Object classes
-│   │   ├── BasePage.ts
-│   │   ├── HomePage.ts
-│   │   ├── SearchResultsPage.ts
-│   │   └── JobDetailsPage.ts
-│   ├── fixtures/              # Custom test fixtures
-│   │   └── test-fixtures.ts
-│   └── utils/                 # Utilities
-│       ├── constants.ts       # Selectors & config
-│       └── helpers.ts         # Helper functions
-├── scripts/
-│   └── generate-report.js     # Dashboard generator
-├── test-data/
-│   └── search-keywords.json   # Test data
-└── playwright.config.ts       # Playwright configuration
-```
-
----
-
-## Test Coverage
-
-| Test Suite | Tests | Description |
-|------------|-------|-------------|
-| **Job Search** | 11 | Keyword search, URL parameters, edge cases (special chars, Danish chars, empty search) |
-| **Filters & Results** | 10 | Results validation, job preview details, company names |
-| **Navigation** | 4 | Job details page, back navigation, external links |
-| **Pagination** | 4 | Page controls, context preservation, results continuity |
-| **E2E Journey** | 2 | Complete user flows from search to job details |
-
-### Test Scenarios
-
-```
-Job Search
-├── Basic keyword search
-├── Search with Danish characters (æøå)
-├── Search with special characters
-├── Empty search handling
-├── Long query handling
-├── URL parameter verification
-└── Search form visibility
-
-Filters & Results
-├── Results count display
-├── Job title extraction
-├── Company name extraction
-├── Job preview details
-└── Filter application
-
-Navigation
-├── Job details from listing
-├── Back navigation
-├── External job links
-└── New tab handling
-
-Pagination
-├── Next/previous page
-├── Page number display
-├── Results count per page
-└── Context preservation
-```
-
----
-
-## Page Object API
-
-### HomePage
-
-| Method | Description |
-|--------|-------------|
-| `goto()` | Navigate to homepage |
-| `search(keyword)` | Perform job search |
-| `searchWithLocation(keyword, location)` | Search with location filter |
-| `isSearchFormVisible()` | Verify search form exists |
-| `acceptCookies()` | Handle cookie consent |
-
-### SearchResultsPage
-
-| Method | Description |
-|--------|-------------|
-| `getJobCount()` | Get total job count |
-| `getJobTitles()` | Extract all visible job titles |
-| `getCompanyNames()` | Extract company names |
-| `clickFirstJob()` | Navigate to first job listing |
-| `hasPagination()` | Check if pagination exists |
-| `goToNextPage()` | Navigate to next page |
-
-### JobDetailsPage
-
-| Method | Description |
-|--------|-------------|
-| `getJobTitle()` | Get job title (handles external sites) |
-| `getCompanyName()` | Get company name |
-| `isJobDetailsVisible()` | Verify page loaded |
-
----
-
-## Configuration
-
-### Environment Variables
-
-Copy `.env.example` to `.env`:
-
-```bash
-BASE_URL=https://www.jobindex.dk
-```
-
-### Playwright Config
-
-Key settings in `playwright.config.ts`:
-
-| Setting | Local | CI |
-|---------|-------|-----|
-| **Timeout** | 30s | 30s |
-| **Retries** | 0 | 1 |
-| **Workers** | 4 | 1 |
-| **Browsers** | 4 | 1 (Chromium) |
-| **Screenshots** | On failure | On failure |
-| **Traces** | On first retry | On first retry |
-
----
-
-## Docker
-
-Run tests in containerized environment:
-
-```bash
-# Run all tests
-docker-compose up playwright-tests
-
-# Run smoke tests only
-docker-compose up smoke-tests
-
-# Run with UI mode
-docker-compose up ui-tests
-```
-
-Build and run manually:
-
-```bash
-docker build -t jobindex-e2e-tests .
-docker run --rm -v $(pwd)/playwright-report:/app/playwright-report jobindex-e2e-tests
-```
-
----
-
-## CI/CD
-
-### GitHub Actions Workflow
-
-Tests run automatically on:
-- Every push to `main`
-- Every pull request
-- Manual trigger via `workflow_dispatch`
-
-### Pipeline Steps
-
-1. **Setup**: Node.js 20, install dependencies
-2. **Install**: Playwright browsers with system deps
-3. **Execute**: Run tests with JSON reporter
-4. **Generate**: Create HTML dashboard
-5. **Deploy**: Publish to GitHub Pages
-6. **Archive**: Upload artifacts (30-day retention)
-
-### Artifacts
-
-- HTML Dashboard (`gh-pages/index.html`)
-- Detailed Playwright Report (`playwright-report/`)
-- Test Results JSON (`test-results/results.json`)
-
----
-
-## Troubleshooting
-
-### Tests Fail on Search
-
-The website has two search implementations. Our selectors handle both:
-- **Modern Search**: Uses placeholder/aria-label selectors
-- **Traditional Search**: Uses `name="qs"` selector
-
-### Timeout Errors
-
-```bash
-# Increase timeout for slow connections
-npx playwright test --timeout 60000
-```
-
-### View Failed Test Details
-
-```bash
-# Show trace for failed test
-npx playwright show-trace test-results/[test-name]/trace.zip
-
-# Run in debug mode
-npm run test:debug
-```
-
-### Selector Issues
-
-```bash
-# Use codegen to find current selectors
-npm run codegen
-```
-
----
-
-## Advanced Features
-
-### Adaptive Selectors
-
-The framework uses multiple fallback selectors for reliability:
-
-```typescript
-// Example from constants.ts
-SEARCH_INPUT: 'input[placeholder*="Hvilket job"], input[aria-label*="Hvilket job"], input.jobsearch-frontpage__input--general, input[name="qs"]'
-```
-
-### Multi-Strategy Extraction
-
-JobDetailsPage uses 5 strategies to extract job titles, handling both internal pages and external career sites.
-
-### Retry Logic
-
-- Automatic retry on CI (1 attempt)
-- Trace capture on first retry for debugging
-- Screenshot capture on all failures
-
----
-
-## References
-
-- [Playwright Documentation](https://playwright.dev/)
-- [TypeScript Documentation](https://www.typescriptlang.org/)
-- [Page Object Model Pattern](https://playwright.dev/docs/pom)
-- [GitHub Actions](https://docs.github.com/en/actions)
-
+- Juice Shop is a training application. The suite shows an approach; it is not evidence about a production shop.
+- Mobile layouts, accessibility and visual appearance are not tested.
+- The basket's icon buttons have no accessible name, so the page object finds them by position. In a product I would report that as an accessibility defect.

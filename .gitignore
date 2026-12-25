@@ -1,33 +1,7 @@
 node_modules/
-dist/
-test-results/
 playwright-report/
-playwright/.cache/
+test-results/
 .env
 *.log
-.DS_Store
-screenshots/
-videos/
-gh-pages/
-
-# Deployment logs
-deploy_logs/
-testdeploy_logs/
-
-# IDE
 .idea/
 .vscode/
-*.swp
-*.swo
-
-# OS
-Thumbs.db
-*.bak
-*.tmp
-
-# Coverage
-coverage/
-
-# Package manager
-.npm
-.pnpm-store/

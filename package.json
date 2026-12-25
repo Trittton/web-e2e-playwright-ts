@@ -1,52 +1,32 @@
 {
-  "name": "jobindex-e2e-tests",
-  "version": "1.0.0",
-  "description": "E2E test automation framework for Jobindex.dk using Playwright and TypeScript",
-  "main": "index.js",
-  "scripts": {
-    "test": "playwright test",
-    "test:headed": "playwright test --headed",
-    "test:ui": "playwright test --ui",
-    "test:chromium": "playwright test --project=chromium",
-    "test:firefox": "playwright test --project=firefox",
-    "test:webkit": "playwright test --project=webkit",
-    "test:mobile": "playwright test --project=mobile",
-    "test:smoke": "playwright test --grep @smoke",
-    "test:regression": "playwright test --grep @regression",
-    "test:e2e": "playwright test --grep @e2e",
-    "test:debug": "playwright test --debug",
-    "report": "playwright show-report",
-    "codegen": "playwright codegen https://www.jobindex.dk",
-    "lint": "eslint src/**/*.ts",
-    "format": "prettier --write src/**/*.ts"
-  },
+  "name": "juice-shop-e2e",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Playwright and TypeScript end-to-end tests for a pinned OWASP Juice Shop",
+  "license": "MIT",
+  "author": "Bogdan Gatsyuk (https://github.com/Trittton)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Trittton/web-e2e-playwright-ts.git"
   },
-  "keywords": [
-    "playwright",
-    "typescript",
-    "e2e",
-    "testing",
-    "automation",
-    "jobindex"
-  ],
-  "author": "QA Automation Engineer",
-  "license": "MIT",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/Trittton/web-e2e-playwright-ts/issues"
+  "engines": {
+    "node": ">=20"
   },
-  "homepage": "https://github.com/Trittton/web-e2e-playwright-ts#readme",
+  "scripts": {
+    "shop": "docker run --rm -d --name juice-shop -p 127.0.0.1:3000:3000 bkimminich/juice-shop:v20.5.0",
+    "shop:stop": "docker stop juice-shop",
+    "test": "playwright test",
+    "test:chromium": "playwright test --project=api --project=chromium",
+    "test:faults": "node scripts/check-faults.mjs",
+    "report": "playwright show-report",
+    "lint": "tsc && eslint . && prettier --check ."
+  },
   "devDependencies": {
     "@playwright/test": "^1.57.0",
-    "@types/node": "^25.0.8",
-    "@typescript-eslint/eslint-plugin": "^8.53.0",
-    "@typescript-eslint/parser": "^8.53.0",
-    "dotenv": "^17.2.3",
-    "eslint": "^9.39.2",
-    "prettier": "^3.8.0",
-    "typescript": "^5.9.3"
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0"
   }
 }
