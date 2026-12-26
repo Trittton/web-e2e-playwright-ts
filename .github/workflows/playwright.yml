@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      triage_demo:
+        description: Also run the triage demo (one checkout test against an injected fault, diagnosed by a local model)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +20,8 @@ jobs:
     outputs:
       report: ${{ steps.report.outputs.artifact-id }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Leaves room for the local model after a failed run on main.
+    timeout-minutes: 25
     services:
       shop:
         image: bkimminich/juice-shop:v20.5.0
@@ -29,13 +35,56 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx playwright install --with-deps
-      - run: npm test
+      - id: tests
+        # The JSON file is input for the triage step only. It stays outside playwright-report/.
+        run: npx playwright test --reporter=list,html,json
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
       - id: report
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
           path: playwright-report/
+
+      # Triage never changes the result of the test step. Pull requests and manual runs use offline rules.
+      - name: Fetch the local model script after a failed run on main
+        id: model-source
+        if: >-
+          ${{ !cancelled() && steps.tests.outcome == 'failure' && github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' && hashFiles('results.json') != '' }}
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: Trittton/ai-test-failure-investigator
+          ref: f411e6fe0f0538d1b843745fc23e29f5a17d026a # v1.6.0
+          path: .investigator
+          sparse-checkout: examples/playwright
+          persist-credentials: false
+      - name: Start the local model
+        if: ${{ !cancelled() && steps.model-source.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 8
+        run: bash .investigator/examples/playwright/local-model.sh
+      - name: Investigate failures
+        if: ${{ !cancelled() && hashFiles('results.json') != '' }}
+        uses: Trittton/ai-test-failure-investigator@f411e6fe0f0538d1b843745fc23e29f5a17d026a # v1.6.0
+        with:
+          report: results.json
+          # If the model did not start, the action falls back to the rules and names the reason.
+          mode: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.tests.outcome == 'failure' && 'agent' || 'rules' }}
+          structured: 'true'
+          model: local-qwen
+          base-url: http://127.0.0.1:8080/v1
+      - name: Upload the diagnosis
+        if: ${{ !cancelled() && hashFiles('investigator-report/report.json') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: investigator-report
+          path: |
+            investigator-report/report.md
+            investigator-report/report.json
 
   faults:
     name: Suite notices injected faults
@@ -55,11 +104,122 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:faults
 
+  triage-demo:
+    name: Triage demo (controlled fault)
+    # Manual only. It has its own shop, writes no HTML report and shares nothing with the other jobs.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.triage_demo }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      shop:
+        image: bkimminich/juice-shop:v20.5.0
+        ports: ['3000:3000']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run one checkout test against the injected fault
+        env:
+          FAULT: delivery is not added to the total
+          EXPECTED_FAILURE: the review adds One Day Delivery to the total
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
+        run: |
+          set +e
+          npx playwright test src/tests/checkout.spec.ts --project=chromium \
+            --grep "$EXPECTED_FAILURE" --reporter=list,json
+          code=$?
+          set -e
+          # The red exit code is accepted only when the report shows exactly the planned failure.
+          PLAYWRIGHT_EXIT=$code node --input-type=module <<'EOF'
+          import { readFileSync } from 'node:fs';
+
+          const exitCode = Number(process.env.PLAYWRIGHT_EXIT);
+          const report = JSON.parse(readFileSync('results.json', 'utf8'));
+          const specs = [];
+          const collect = (suite) => {
+            specs.push(...(suite.specs ?? []));
+            (suite.suites ?? []).forEach(collect);
+          };
+          report.suites.forEach(collect);
+          const failed = specs.filter((spec) => !spec.ok).map((spec) => spec.title);
+          const { expected, unexpected, flaky, skipped } = report.stats;
+
+          const attempts = specs[0]?.tests?.[0]?.results ?? [];
+          const priceMismatch = (r) => {
+            const message = (r.error?.message ?? '').replace(/\x1b\[[0-9;]*m/g, '');
+            return r.status === 'failed' && /toHaveText/.test(message) &&
+              ((message.includes('0.99¤') && message.includes('0.00¤')) ||
+               (message.includes('5.86¤') && message.includes('4.87¤')));
+          };
+          const asPlanned =
+            attempts.length > 0 && attempts.every(priceMismatch) &&
+            exitCode === 1 &&
+            report.errors.length === 0 &&
+            specs.length === 1 &&
+            failed.length === 1 &&
+            failed[0] === process.env.EXPECTED_FAILURE &&
+            unexpected === 1 &&
+            expected === 0 &&
+            flaky === 0 &&
+            skipped === 0;
+
+          console.log(`Playwright exit code: ${exitCode}`);
+          console.log(`Tests selected: ${specs.length}; failed: ${JSON.stringify(failed)}`);
+          console.log(`Stats: ${JSON.stringify({ expected, unexpected, flaky, skipped })}`);
+          console.log(`Errors outside tests: ${report.errors.length}`);
+          if (!asPlanned) {
+            console.log('::error::The run is not the single planned failure. Nothing is accepted.');
+          }
+          process.exit(asPlanned ? 0 : exitCode || 1);
+          EOF
+      - name: Fetch the local model script
+        uses: actions/checkout@v7
+        with:
+          repository: Trittton/ai-test-failure-investigator
+          ref: f411e6fe0f0538d1b843745fc23e29f5a17d026a # v1.6.0
+          path: .investigator
+          sparse-checkout: examples/playwright
+          persist-credentials: false
+      - name: Start the local model
+        continue-on-error: true
+        timeout-minutes: 8
+        run: bash .investigator/examples/playwright/local-model.sh
+      - name: Investigate the failure
+        id: triage
+        if: ${{ !cancelled() && hashFiles('results.json') != '' }}
+        uses: Trittton/ai-test-failure-investigator@f411e6fe0f0538d1b843745fc23e29f5a17d026a # v1.6.0
+        with:
+          report: results.json
+          mode: agent
+          structured: 'true'
+          model: local-qwen
+          base-url: http://127.0.0.1:8080/v1
+      - name: Upload the diagnosis
+        if: ${{ !cancelled() && hashFiles('investigator-report/report.json') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: investigator-report-triage-demo
+          path: |
+            investigator-report/report.md
+            investigator-report/report.json
+      - name: Require a diagnosis from the local agent
+        env:
+          ENGINE: ${{ steps.triage.outputs.engine }}
+          FALLBACK: ${{ steps.triage.outputs.fallback }}
+        run: |
+          echo "engine=$ENGINE fallback=${FALLBACK:-none}"
+          test "$ENGINE" = agent
+
   publish:
     name: Publish the report
     needs: test
     # Runs after a failed test job too: the public report shows the latest run, not the latest success.
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.test.outputs.report != '' }}
+    # A run that includes the triage demo publishes nothing.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && !inputs.triage_demo && needs.test.outputs.report != '' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write

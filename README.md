@@ -42,6 +42,19 @@ caught  order is missing from the history
 
 A fault that nobody notices fails the check, and so does a test that fails for an unrelated reason. CI runs this next to the normal suite.
 
+## Failure triage in CI
+
+After the tests, CI passes Playwright's JSON results to [AI Test Failure Investigator](https://github.com/Trittton/ai-test-failure-investigator), pinned to the commit of v1.6.0. It groups failures by likely cause and writes a summary on the run page. It never changes the result of the test step: a failed or flaky test still fails the build.
+
+There are two separate uses:
+
+- **Ordinary CI.** Pull requests and manual runs use the action's offline rules, and nothing leaves the runner. A green run has nothing to diagnose. After a failed push to `main`, the job tries to start a small model (Qwen2.5 1.5B) on the runner's CPU and asks it instead. If the model does not start or does not answer, the action falls back to the rules and names the reason. No API key and no remote inference service is involved.
+- **Controlled fault (manual).** Start the workflow by hand with `triage_demo` ticked. A separate job runs one Chromium checkout test with the `delivery is not added to the total` fault injected, accepts the red result only if exactly that one test failed, and asks the local model for a diagnosis. The job fails if the answer came from the rules instead of the model. The failure in this job is planted; it says nothing about the shop or the suite.
+
+The diagnosis is a run artifact (`investigator-report`, or `investigator-report-triage-demo`) holding `report.md` and `report.json`. The raw JSON results are not uploaded, and none of these files reach the public report. A run with `triage_demo` ticked does not publish a report at all.
+
+No recorded run of this integration is linked here yet, so this section describes the setup, not the quality of the diagnoses.
+
 ## Run it
 
 You need Node 20 or newer and Docker.
