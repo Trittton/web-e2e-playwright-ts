@@ -13,23 +13,32 @@ test.beforeEach(async ({ shopApi, shopper }) => {
   await shopApi.addCard(shopper);
 });
 
-async function goToReview(page: Page, delivery: Delivery): Promise<CheckoutPage> {
+interface Review {
+  checkout: CheckoutPage;
+  /** The price printed next to the chosen delivery on the delivery step. */
+  selectedDeliveryPrice: string;
+}
+
+async function goToReview(page: Page, delivery: Delivery): Promise<Review> {
   const basket = new BasketPage(page);
   const checkout = new CheckoutPage(page);
   await basket.open();
   await basket.checkoutButton.click();
   await checkout.chooseAddress('Testvej 1');
-  await checkout.chooseDelivery(delivery.name);
+  const selectedDeliveryPrice = await checkout.chooseDelivery(delivery.name);
   await checkout.choosePayment('1111');
-  return checkout;
+  return { checkout, selectedDeliveryPrice };
 }
 
 for (const delivery of DELIVERIES) {
   test(`the review adds ${delivery.name} to the total`, async ({ shopperPage: page }) => {
-    const checkout = await goToReview(page, delivery);
+    const { checkout, selectedDeliveryPrice } = await goToReview(page, delivery);
 
     await expect(checkout.summary('Items')).toHaveText(money(ITEMS_CENTS));
-    await expect(checkout.summary('Delivery')).toHaveText(money(delivery.priceCents));
+    await expect(
+      checkout.summary('Delivery'),
+      `Delivery option showed ${selectedDeliveryPrice}. Expected review fee: ${money(delivery.priceCents)}.`,
+    ).toHaveText(money(delivery.priceCents));
     await expect(checkout.summary('Total Price')).toHaveText(
       money(ITEMS_CENTS + delivery.priceCents),
     );
@@ -46,7 +55,7 @@ test('a paid order is stored, shown in the history and leaves the basket empty',
   const confirmation = new ConfirmationPage(page);
   const history = new OrderHistoryPage(page);
 
-  const checkout = await goToReview(page, delivery);
+  const { checkout } = await goToReview(page, delivery);
   await checkout.pay();
   await expect(confirmation.heading).toBeVisible();
   await expect(confirmation.deliveryNote(delivery.days)).toBeVisible();

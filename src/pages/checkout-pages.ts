@@ -12,8 +12,14 @@ export class CheckoutPage {
     await this.choose(text, '**/#/delivery-method');
   }
 
-  async chooseDelivery(name: string): Promise<void> {
-    await this.choose(name, '**/#/payment/shop');
+  /** Returns the price printed in the chosen row, read before leaving the step. */
+  async chooseDelivery(name: string): Promise<string> {
+    await this.select(name);
+    // Read what is on screen right now, without waiting: only the currency amount is kept.
+    const rowTexts = await this.row(name).allInnerTexts();
+    const shownPrice = /\d+(?:[.,]\d+)?\s?\p{Sc}/u.exec(rowTexts.join(' '))?.[0] ?? 'no price';
+    await this.continueTo('**/#/payment/shop');
+    return shownPrice;
   }
 
   async choosePayment(cardEnding: string): Promise<void> {
@@ -32,7 +38,19 @@ export class CheckoutPage {
   }
 
   private async choose(rowText: string, nextUrl: string): Promise<void> {
-    await this.page.getByRole('row').filter({ hasText: rowText }).getByRole('radio').check();
+    await this.select(rowText);
+    await this.continueTo(nextUrl);
+  }
+
+  private row(rowText: string): Locator {
+    return this.page.getByRole('row').filter({ hasText: rowText });
+  }
+
+  private async select(rowText: string): Promise<void> {
+    await this.row(rowText).getByRole('radio').check();
+  }
+
+  private async continueTo(nextUrl: string): Promise<void> {
     // Each step labels its button "Continue" but names it differently for screen readers.
     await this.page.locator('button').filter({ hasText: 'Continue' }).click();
     await this.page.waitForURL(nextUrl);
